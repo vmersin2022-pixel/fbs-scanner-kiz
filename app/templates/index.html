@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>FBS КИЗ Tool</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <h2>FBS-КИЗ сканер</h2>
+
+  <!-- Форма загрузки заказов поставки -->
+  <form action="/start" method="post">
+    <input
+      type="text"
+      name="token"
+      placeholder="API токен WB"
+      value="{{ token or '' }}"
+      required
+    >
+    <input
+      type="text"
+      name="supply_id"
+      placeholder="ID поставки (WB-GI-...)"
+      value="{{ supply_id or '' }}"
+      required
+    >
+    <button type="submit">Загрузить заказы</button>
+  </form>
+
+  {% if confirm_count %}
+    <div class="info-block">
+      <p><strong>Заказов на сборке:</strong> {{ confirm_count }}</p>
+      <p><strong>Поставка:</strong> {{ supply_id }}</p>
+    </div>
+  {% endif %}
+
+  <!-- Форма сканирования (автоотправка по Enter) -->
+  <form action="/scan" method="post" id="scan-form">
+    <input
+      type="text"
+      id="inputField"
+      name="input_value"
+      placeholder="1. Сканируй QR стикера WB → 2. Сканируй КИЗ"
+      autofocus
+      autocomplete="off"
+      required
+    >
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="supply_id" value="{{ supply_id }}">
+    <!-- Кнопка не обязательна, но можно оставить как резерв -->
+    <!-- <button type="submit">OK</button> -->
+  </form>
+
+  <!-- Блок информации о заказе / статусе -->
+  {% if order_info %}
+    <div class="info-block">
+      {% if order_info.error %}
+        <p class="error">{{ order_info.error }}</p>
+      {% elif order_info.success %}
+        <p class="success">{{ order_info.success }}</p>
+      {% endif %}
+
+      {% if order_info.article %}
+        <p style="font-size: 20px; font-weight: bold;">
+          Товар: {{ order_info.article }}
+        </p>
+      {% endif %}
+
+      {% if order_info.nmId %}
+        <p>nmId: {{ order_info.nmId }}</p>
+      {% endif %}
+
+      {% if order_info.barcode %}
+        <p>Barcode (WB): {{ order_info.barcode }}</p>
+      {% endif %}
+
+      {% if order_info.photo %}
+        <img
+          src="{{ order_info.photo }}"
+          alt="Фото товара"
+          width="220"
+          style="border-radius: 8px; margin-top: 8px;"
+        >
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <script>
+document.addEventListener('DOMContentLoaded', function () {
+    const field = document.getElementById('inputField');
+    const form = document.getElementById('scan-form');
+    
+    if (field && form) {
+        field.focus();
+        
+        // Автоотправка по Enter (сканеры обычно шлют Enter)
+        field.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.keyCode === 13) {
+                e.preventDefault();
+                const value = field.value.trim();
+                if (value.length > 0) {
+                    console.log('Отправка:', value);
+                    form.submit();
+                }
+            }
+        });
+        
+        // Дополнительно: отправка через 500мс после ввода (для сканеров без Enter)
+        let timeout;
+        field.addEventListener('input', function () {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => {
+                const value = field.value.trim();
+                if (value.length > 5) {  // Короткие коды WB + длинные КИЗ
+                    console.log('Автоотправка:', value);
+                    form.submit();
+                }
+            }, 300);
+        });
+    }
+});
+</script>
